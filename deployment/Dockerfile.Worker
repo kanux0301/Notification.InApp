@@ -1,0 +1,21 @@
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
+WORKDIR /app
+
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY ["src/Notification.InApp.Domain/Notification.InApp.Domain.csproj", "src/Notification.InApp.Domain/"]
+COPY ["src/Notification.InApp.Application/Notification.InApp.Application.csproj", "src/Notification.InApp.Application/"]
+COPY ["src/Notification.InApp.Infrastructure/Notification.InApp.Infrastructure.csproj", "src/Notification.InApp.Infrastructure/"]
+COPY ["src/Notification.InApp.Worker/Notification.InApp.Worker.csproj", "src/Notification.InApp.Worker/"]
+RUN dotnet restore "src/Notification.InApp.Worker/Notification.InApp.Worker.csproj"
+COPY . .
+RUN dotnet publish "src/Notification.InApp.Worker/Notification.InApp.Worker.csproj" -c Release -o /app/publish
+
+FROM base AS final
+WORKDIR /app
+COPY --from=build /app/publish .
+
+RUN groupadd -r appuser && useradd -r -g appuser -u 1001 appuser
+USER appuser
+
+ENTRYPOINT ["dotnet", "Notification.InApp.Worker.dll"]

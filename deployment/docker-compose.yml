@@ -1,0 +1,83 @@
+version: '3.8'
+
+services:
+  notification-inapp-worker:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.Worker
+    environment:
+      - DOTNET_ENVIRONMENT=Production
+      - Messaging__Provider=RabbitMQ
+      - RabbitMQ__HostName=rabbitmq
+      - RabbitMQ__Port=5672
+      - RabbitMQ__UserName=guest
+      - RabbitMQ__Password=guest
+      - RabbitMQ__QueueName=notifications.inapp
+      - MongoDB__ConnectionString=mongodb://mongodb:27017
+      - MongoDB__DatabaseName=notification_inapp
+      - MongoDB__CollectionName=notifications
+      - InApp__StoreProvider=MongoDB
+      - InApp__HubProvider=Console
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mongodb:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - notification-network
+
+  notification-inapp-api:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.Api
+    ports:
+      - "5050:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - MongoDB__ConnectionString=mongodb://mongodb:27017
+      - MongoDB__DatabaseName=notification_inapp
+      - MongoDB__CollectionName=notifications
+      - InApp__StoreProvider=MongoDB
+      - InApp__HubProvider=SignalR
+    depends_on:
+      mongodb:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - notification-network
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      - RABBITMQ_DEFAULT_USER=guest
+      - RABBITMQ_DEFAULT_PASS=guest
+    healthcheck:
+      test: rabbitmq-diagnostics -q ping
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - notification-network
+
+  mongodb:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - notification-network
+
+networks:
+  notification-network:
+    driver: bridge
+
+volumes:
+  rabbitmq_data:
+  mongodb_data:

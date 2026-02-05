@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Notification.InApp.Domain/Notification.InApp.Domain.csproj" />
+    <Project Path="src/Notification.InApp.Application/Notification.InApp.Application.csproj" />
+    <Project Path="src/Notification.InApp.Infrastructure/Notification.InApp.Infrastructure.csproj" />
+    <Project Path="src/Notification.InApp.Worker/Notification.InApp.Worker.csproj" />
+    <Project Path="src/Notification.InApp.Api/Notification.InApp.Api.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Notification.InApp.Domain.Tests/Notification.InApp.Domain.Tests.csproj" />
+    <Project Path="test/Notification.InApp.Application.Tests/Notification.InApp.Application.Tests.csproj" />
+    <Project Path="test/Notification.InApp.Infrastructure.Tests/Notification.InApp.Infrastructure.Tests.csproj" />
+    <Project Path="test/Notification.InApp.Worker.Tests/Notification.InApp.Worker.Tests.csproj" />
+    <Project Path="test/Notification.InApp.Api.Tests/Notification.InApp.Api.Tests.csproj" />
+    <Project Path="test/Notification.InApp.Integration.Tests/Notification.InApp.Integration.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Notification.InApp.TestSender/Notification.InApp.TestSender.csproj" />
+  </Folder>
+</Solution>
