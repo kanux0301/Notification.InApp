@@ -1,0 +1,140 @@
+trigger:
+  branches:
+    include:
+      - main
+      - master
+  paths:
+    include:
+      - src/**
+      - test/**
+
+pr:
+  branches:
+    include:
+      - main
+      - master
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  buildConfiguration: 'Release'
+  dotnetVersion: '10.x'
+  workerProjectPath: 'src/Notification.InApp.Worker/Notification.InApp.Worker.csproj'
+  apiProjectPath: 'src/Notification.InApp.Api/Notification.InApp.Api.csproj'
+
+stages:
+  - stage: Build
+    displayName: 'Build and Test'
+    jobs:
+      - job: BuildJob
+        displayName: 'Build, Test, and Publish'
+        steps:
+          - task: UseDotNet@2
+            displayName: 'Install .NET SDK'
+            inputs:
+              packageType: 'sdk'
+              version: '$(dotnetVersion)'
+
+          - task: DotNetCoreCLI@2
+            displayName: 'Restore packages'
+            inputs:
+              command: 'restore'
+              projects: '**/*.csproj'
+
+          - task: DotNetCoreCLI@2
+            displayName: 'Build solution'
+            inputs:
+              command: 'build'
+              projects: '**/*.csproj'
+              arguments: '--configuration $(buildConfiguration) --no-restore'
+
+          - task: DotNetCoreCLI@2
+            displayName: 'Run tests'
+            inputs:
+              command: 'test'
+              projects: 'test/**/*.csproj'
+              arguments: '--configuration $(buildConfiguration) --no-build --collect:"XPlat Code Coverage"'
+
+          - task: PublishCodeCoverageResults@2
+            displayName: 'Publish code coverage'
+            inputs:
+              summaryFileLocation: '$(Agent.TempDirectory)/**/coverage.cobertura.xml'
+
+          - task: DotNetCoreCLI@2
+            displayName: 'Publish Worker'
+            inputs:
+              command: 'publish'
+              publishWebProjects: false
+              projects: '$(workerProjectPath)'
+              arguments: '--configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory)/worker'
+
+          - task: DotNetCoreCLI@2
+            displayName: 'Publish API'
+            inputs:
+              command: 'publish'
+              publishWebProjects: false
+              projects: '$(apiProjectPath)'
+              arguments: '--configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory)/api'
+
+          - task: PublishBuildArtifacts@1
+            displayName: 'Publish Worker artifacts'
+            inputs:
+              PathtoPublish: '$(Build.ArtifactStagingDirectory)/worker'
+              ArtifactName: 'notification-inapp-worker'
+              publishLocation: 'Container'
+
+          - task: PublishBuildArtifacts@1
+            displayName: 'Publish API artifacts'
+            inputs:
+              PathtoPublish: '$(Build.ArtifactStagingDirectory)/api'
+              ArtifactName: 'notification-inapp-api'
+              publishLocation: 'Container'
+
+  - stage: Docker
+    displayName: 'Build Docker Images'
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - job: DockerBuild
+        displayName: 'Build and Push Docker Images'
+        steps:
+          - task: Docker@2
+            displayName: 'Build Worker Docker image'
+            inputs:
+              command: 'build'
+              Dockerfile: 'deployment/Dockerfile.Worker'
+              buildContext: '.'
+              tags: |
+                $(Build.BuildId)
+                latest
+
+          - task: Docker@2
+            displayName: 'Build API Docker image'
+            inputs:
+              command: 'build'
+              Dockerfile: 'deployment/Dockerfile.Api'
+              buildContext: '.'
+              tags: |
+                $(Build.BuildId)
+                latest
+
+          # Uncomment and configure for your container registry
+          # - task: Docker@2
+          #   displayName: 'Push Worker to Container Registry'
+          #   inputs:
+          #     command: 'push'
+          #     containerRegistry: 'your-registry-connection'
+          #     repository: 'notification-inapp-worker'
+          #     tags: |
+          #       $(Build.BuildId)
+          #       latest
+          # - task: Docker@2
+          #   displayName: 'Push API to Container Registry'
+          #   inputs:
+          #     command: 'push'
+          #     containerRegistry: 'your-registry-connection'
+          #     repository: 'notification-inapp-api'
+          #     tags: |
+          #       $(Build.BuildId)
+          #       latest
